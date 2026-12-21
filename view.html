@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inspection video</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0f14;color:#e8edf4;font:16px -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+video{max-width:100%;max-height:82vh;background:#000;border-radius:12px}
+.b{display:inline-block;margin:12px 6px 0;padding:12px 20px;border-radius:12px;background:#fff;color:#111;text-decoration:none;font-weight:600}
+.b.g{background:#2b333e;color:#e8edf4}
+#m{margin-top:10px;color:#9aa6b8;text-align:center}
+small{color:#9aa6b8}
+</style></head><body>
+<video id="v" controls playsinline preload="metadata"></video>
+<div id="m"></div>
+<div><a class="b" id="d" href="#">Download video</a><a class="b g" id="o" href="#">Open in Google Drive</a></div>
+<script>
+var id=(location.search.match(/[?&]id=([\w-]+)/)||[])[1],v=document.getElementById('v'),m=document.getElementById('m');
+if(!id){m.textContent='No video link.';v.style.display='none'}else{
+var dl='https://drive.usercontent.google.com/download?id='+id+'&export=download&confirm=t';
+document.getElementById('d').href=dl;
+document.getElementById('o').href='https://drive.google.com/file/d/'+id+'/view';
+m.textContent='Loading video…';
+v.addEventListener('loadeddata',function(){m.textContent=''});
+v.addEventListener('error',function(){m.textContent='Could not play here. Use Download video.'});
+v.src=dl}
+</script></body></html>
