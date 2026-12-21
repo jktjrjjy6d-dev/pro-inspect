@@ -156,7 +156,7 @@ async function shrink(f){const u=URL.createObjectURL(f);try{const im=await new P
 async function thumbURL(blob,w=1000,h=777){if(!blob)return '';const u=URL.createObjectURL(blob);try{const im=await new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=u});const nw=im.naturalWidth||im.width,nh=im.naturalHeight||im.height,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),k=Math.max(w/nw,h/nh),dw=nw*k,dh=nh*k;x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,(w-dw)/2,(h-dh)/2,dw,dh);const s=c.toDataURL('image/jpeg',.86);return s.startsWith('data:image/jpeg')?s:''}catch(e){return ''}finally{URL.revokeObjectURL(u)}}
 const dat=s=>Uint8Array.from(atob(s.split(',')[1]),c=>c.charCodeAt(0));
 const poster=f=>new Promise(r=>{const v=document.createElement('video'),u=URL.createObjectURL(f);let done=0;const fin=x=>{if(!done){done=1;URL.revokeObjectURL(u);r(x)}};setTimeout(()=>fin(null),8000);v.muted=true;v.playsInline=true;v.preload='auto';v.src=u;v.onloadeddata=()=>{v.currentTime=Math.min(.3,(v.duration||1)/2)};v.onseeked=()=>{try{const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=v.videoWidth*k;c.height=v.videoHeight*k;c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(b=>fin(b),'image/jpeg',.9)}catch(e){fin(null)}};v.onerror=()=>fin(null)});
-const VER='v82';
+const VER='v83';
 const LIM=31*1048576;
 function say(t){const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;background:#000a;z-index:60;display:grid;place-items:center;padding:20px';o.innerHTML='<div style="background:var(--card);color:var(--ink);border-radius:18px;padding:20px;max-width:420px;font-size:17px;line-height:1.4"><div style="white-space:pre-wrap"></div><button class="btn p" style="width:100%;margin-top:16px">OK</button></div>';o.firstChild.firstChild.textContent=t;const bt=o.querySelector('button');bt.style.touchAction='manipulation';let gone=0;const cl=e=>{if(e){e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation()}if(gone)return;gone=1;o.remove()};bt.addEventListener('click',cl);bt.addEventListener('touchend',cl);bt.addEventListener('pointerup',cl);o.addEventListener('click',e=>{if(e.target===o)cl()});document.body.appendChild(o)}
 function squeeze(blob,onp,maxpx=960,bps=2200000){return new Promise((res,rej)=>{if(typeof MediaRecorder==='undefined')return rej(new Error('this browser cannot compress video'));const v=document.createElement('video'),u=URL.createObjectURL(blob);v.muted=true;v.playsInline=true;v.preload='auto';v.src=u;v.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('cannot read the video'))};v.onloadedmetadata=()=>{const k=Math.min(1,maxpx/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*k/2)*2,h=Math.round(v.videoHeight*k/2)*2,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),st=c.captureStream(30),mt=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));if(!mt){URL.revokeObjectURL(u);return rej(new Error('no video recorder available'))}const rec=new MediaRecorder(st,{mimeType:mt,videoBitsPerSecond:bps}),ch=[];rec.ondataavailable=e=>e.data&&e.data.size&&ch.push(e.data);rec.onstop=()=>{URL.revokeObjectURL(u);res(new Blob(ch,{type:mt.split(';')[0]}))};let raf;const draw=()=>{x.drawImage(v,0,0,w,h);onp&&v.duration&&onp(v.currentTime/v.duration);raf=requestAnimationFrame(draw)};v.onended=()=>{cancelAnimationFrame(raf);setTimeout(()=>rec.stop(),200)};rec.start(1000);v.play().then(draw).catch(e=>{URL.revokeObjectURL(u);rej(e)})}})}
@@ -435,6 +435,7 @@ parts.push(stscB,stszB,stcoB);
 return mk('stbl',...parts)};
 const detect=T=>{const md=boxes(T.box.b,T.box.e).find(x=>x.t==='mdia');const hd=boxes(md.b,md.e).find(x=>x.t==='hdlr');T.isVideo=tp(hd.b+8)==='vide';const mh=boxes(md.b,md.e).find(x=>x.t==='mdhd');T.mdhd=mh;T.md=md;T.ts=u32(mh.b+(u8[mh.b]===1?20:12))};
 for(const id in traks)detect(traks[id]);
+for(const id in traks){const T=traks[id];if(T.isVideo&&T.samples.length>2&&T.samples.every(x=>x.cto===0)){const n=T.samples.length,tot=T.samples.reduce((a,x)=>a+x.dur,0),bd=Math.floor(tot/n);T.samples.forEach((x,i)=>x.dur=i<n-1?bd:tot-bd*(n-1))}}
 const copyBox=(x,patch)=>{const c=u8.slice(x.s,x.e);if(patch)patch(c);return c};
 const build=(dataStart)=>{
 const out=[];
@@ -458,7 +459,7 @@ parts.push(u8.slice(k.s,k.e))}
 trakBytes.push(mk('trak',...parts))}
 const mvhdB=copyBox(mvhd,c=>{const d=new DataView(c.buffer);if(c[8]===1){d.setUint32(8+4+8+8+4,Math.floor(maxDur/4294967296));d.setUint32(8+4+8+8+4+4,maxDur>>>0)}else d.setUint32(8+4+4+4+4,maxDur>>>0)});
 return mk('moov',mvhdB,...trakBytes)};
-const ft=ftyp?u8.slice(ftyp.s,ftyp.e):mk('ftyp',new Uint8Array([0x69,0x73,0x6f,0x6d,0,0,2,0,0x69,0x73,0x6f,0x6d,0x6d,0x70,0x34,0x32]));
+const ft=mk('ftyp',new Uint8Array([0x69,0x73,0x6f,0x6d,0,0,2,0,0x69,0x73,0x6f,0x6d,0x6d,0x70,0x34,0x32]));
 const probe=build(0);
 const mdatStart=ft.length+probe.length+8;
 const moovB=build(mdatStart);
@@ -499,7 +500,7 @@ r.querySelector('#rru').onclick=async()=>{URL.revokeObjectURL(url);r.remove();cl
 const photo=()=>{if(busy||!v.videoWidth)return;busy=1;const [sx,sy,sw,sh]=crop();const k=Math.min(1,4032/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);c.getContext('2d').drawImage(v,sx,sy,sw,sh,0,0,c.width,c.height);c.toBlob(b=>{if(b)done(new File([b],'photo-'+Date.now()+'.jpg',{type:'image/jpeg'}),'✓ Photo added to report');else busy=0},'image/jpeg',.92)};
 const startRec=()=>{if(busy||!window.MediaRecorder||!v.videoWidth){photo();return}busy=1;
 const vw=v.videoWidth,vh=v.videoHeight,k=Math.min(1,vq().l/Math.max(vw,vh)),cw=Math.round(vw*k/2)*2,ch=Math.round(vh*k/2)*2,cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const cx=cv.getContext('2d');
-const draw=()=>{const [sx,sy,sw,sh]=crop();cx.drawImage(v,sx,sy,sw,sh,0,0,cw,ch);raf=requestAnimationFrame(draw)};draw();
+let lt=-1;const draw=()=>{if(v.currentTime!==lt){lt=v.currentTime;const [sx,sy,sw,sh]=crop();cx.drawImage(v,sx,sy,sw,sh,0,0,cw,ch)}raf=requestAnimationFrame(draw)};draw();
 const cs=cv.captureStream(30);const at=st.getAudioTracks()[0];if(at&&at.readyState==='live')try{cs.addTrack(at)}catch(e){}
 let mt='';for(const m of ['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']){try{if(MediaRecorder.isTypeSupported(m)){mt=m;break}}catch(e){}}
 chunks=[];try{rec=new MediaRecorder(cs,mt?{mimeType:mt,videoBitsPerSecond:vq().b,audioBitsPerSecond:128000}:{videoBitsPerSecond:vq().b})}catch(e){cancelAnimationFrame(raf);busy=0;photo();return}
